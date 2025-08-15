@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Rainbow Snake</title>
+  <meta charset="UTF-8">
+  <style>
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    background: black;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    border: 1px solid white;
+    background: black;
+  }
+  </style>
+</head>
+<body>
+<canvas width="400" height="400" id="game"></canvas>
+<script>
+var canvas = document.getElementById('game');
+var context = canvas.getContext('2d');
+
+var grid = 16;
+var count = 0;
+var score = 0;
+var playerName = prompt("Enter your name:") || "Anonymous";
+var gameOver = false;
+
+var leaderboard = JSON.parse(localStorage.getItem('leaderboard')) || [];
+
+var snake = {
+  x: 160,
+  y: 160,
+  dx: grid,
+  dy: 0,
+  cells: [],
+  maxCells: 4
+};
+var apple = {
+  x: 320,
+  y: 320
+};
+
+// Admin password
+const ADMIN_PASSWORD = "YourSecret123"; // Change to your password
+
+function getRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min)) + min;
+}
+
+function saveScore() {
+  let existingPlayer = leaderboard.find(entry => entry.name.toLowerCase() === playerName.toLowerCase());
+  if (existingPlayer) {
+    if (score > existingPlayer.score) {
+      existingPlayer.score = score;
+    }
+  } else {
+    leaderboard.push({ name: playerName, score: score });
+  }
+  leaderboard.sort((a, b) => b.score - a.score);
+  leaderboard = leaderboard.slice(0, 5);
+  localStorage.setItem('leaderboard', JSON.stringify(leaderboard));
+}
+
+function resetGame() {
+  saveScore();
+  gameOver = true;
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+
+  if (gameOver) {
+    drawLeaderboardScreen();
+    return; // Stop updating snake until restarted
+  }
+
+  if (++count < 4) return; // Control speed
+  count = 0;
+
+  context.clearRect(0,0,canvas.width,canvas.height);
+
+  snake.x += snake.dx;
+  snake.y += snake.dy;
+
+  if (snake.x < 0) snake.x = canvas.width - grid;
+  else if (snake.x >= canvas.width) snake.x = 0;
+  if (snake.y < 0) snake.y = canvas.height - grid;
+  else if (snake.y >= canvas.height) snake.y = 0;
+
+  snake.cells.unshift({x: snake.x, y: snake.y});
+  if (snake.cells.length > snake.maxCells) snake.cells.pop();
+
+  // Apple
+  context.fillStyle = 'red';
+  context.fillRect(apple.x, apple.y, grid-1, grid-1);
+
+  // Snake rainbow
+  snake.cells.forEach(function(cell, index) {
+    let hue = (index * 20 + Date.now() / 20) % 360;
+    context.fillStyle = `hsl(${hue}, 100%, 50%)`;
+    context.fillRect(cell.x, cell.y, grid-1, grid-1);
+
+    if (cell.x === apple.x && cell.y === apple.y) {
+      snake.maxCells++;
+      score++;
+      apple.x = getRandomInt(0, 25) * grid;
+      apple.y = getRandomInt(0, 25) * grid;
+    }
+
+    for (var i = index + 1; i < snake.cells.length; i++) {
+      if (cell.x === snake.cells[i].x && cell.y === snake.cells[i].y) {
+        resetGame();
+      }
+    }
+  });
+
+  // Score
+  context.fillStyle = 'white';
+  context.font = '16px Arial';
+  context.fillText('Score: ' + score, 10, 20);
+}
+
+function drawLeaderboardScreen() {
+  context.fillStyle = '#111';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  let titleHue = (Date.now() / 5) % 360;
+  context.fillStyle = `hsl(${titleHue}, 100%, 60%)`;
+  context.font = '28px Arial';
+  context.fillText('GAME OVER', 120, 50);
+
+  context.font = '18px Arial';
+  context.fillStyle = 'white';
+  context.fillText('Leaderboard:', 140, 90);
+
+  leaderboard.forEach((entry, i) => {
+    let hue = ((Date.now() / 5) + i * 60) % 360;
+    context.fillStyle = `hsl(${hue}, 100%, 50%)`;
+    context.fillText(`${i+1}. ${entry.name}: ${entry.score}`, 120, 130 + i * 30);
+  });
+
+  let instrHue = (Date.now() / 5 + 180) % 360;
+  context.fillStyle = `hsl(${instrHue}, 100%, 60%)`;
+  context.font = '16px Arial';
+  context.fillText('Press Enter to Restart', 110, 350);
+}
+
+document.addEventListener('keydown', function(e) {
+  // Admin reset leaderboard
+  if (e.key.toLowerCase() === "r") {
+    let entered = prompt("Enter admin password to reset leaderboard:");
+    if (entered === ADMIN_PASSWORD) {
+      localStorage.removeItem('leaderboard');
+      leaderboard = [];
+      alert("Leaderboard reset successfully!");
+    } else {
+      alert("Incorrect password. Leaderboard not reset.");
+    }
+  }
+
+  // Restart game
+  if (gameOver && e.key === "Enter") {
+    snake.x = 160;
+    snake.y = 160;
+    snake.cells = [];
+    snake.maxCells = 4;
+    snake.dx = grid;
+    snake.dy = 0;
+    score = 0;
+    apple.x = getRandomInt(0, 25) * grid;
+    apple.y = getRandomInt(0, 25) * grid;
+    gameOver = false; // Resume without starting new loop
+  }
+
+  // Snake movement
+  if (!gameOver) {
+    if (e.which === 37 && snake.dx === 0) {
+      snake.dx = -grid;
+      snake.dy = 0;
+    }
+    else if (e.which === 38 && snake.dy === 0) {
+      snake.dy = -grid;
+      snake.dx = 0;
+    }
+    else if (e.which === 39 && snake.dx === 0) {
+      snake.dx = grid;
+      snake.dy = 0;
+    }
+    else if (e.which === 40 && snake.dy === 0) {
+      snake.dy = grid;
+      snake.dx = 0;
+    }
+  }
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
